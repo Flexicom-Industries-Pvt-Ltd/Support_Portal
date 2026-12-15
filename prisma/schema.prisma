@@ -1,0 +1,193 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  SUPERADMIN
+  IT_ADMIN
+  SUPPORT_AGENT
+  VIEWER
+}
+
+enum TicketStatus {
+  OPEN
+  IN_PROGRESS
+  WAITING_ON_USER
+  RESOLVED
+  CLOSED
+}
+
+enum TicketPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum TicketCategory {
+  LOGIN_ACCESS
+  ERP_BUG
+  HARDWARE_BIOMETRIC
+  NETWORK_SYNC
+  MASTER_DATA
+  FEATURE_REQUEST
+  OTHER
+}
+
+enum TicketSource {
+  IN_APP
+  LOGIN
+  PORTAL
+  API
+}
+
+enum CommentAuthorType {
+  IT_AGENT
+  REQUESTER
+  SYSTEM
+}
+
+model User {
+  id           String    @id @default(cuid())
+  name         String
+  email        String    @unique
+  passwordHash String
+  role         UserRole  @default(SUPPORT_AGENT)
+  designation  String?
+  isActive     Boolean   @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  assignedTickets SupportTicket[]        @relation("TicketAssignee")
+  comments        SupportTicketComment[]
+  auditLogs       AuditLog[]
+}
+
+model ConnectedApp {
+  id           String   @id @default(cuid())
+  code         String   @unique
+  name         String
+  description  String?
+  baseUrl      String?
+  apiKeyHash   String   @unique
+  apiKeyPrefix String
+  notifyEmail  String?
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  tickets SupportTicket[]
+}
+
+model SupportCounter {
+  id  String @id
+  seq Int    @default(0)
+}
+
+model SupportTicket {
+  id                String         @id @default(cuid())
+  ticketRef         String         @unique
+  appId             String?
+  sourceAppCode     String         @default("DIRECT")
+  sourceAppName     String         @default("Support Portal")
+  source            TicketSource   @default(PORTAL)
+  subject           String
+  description       String
+  category          TicketCategory @default(OTHER)
+  priority          TicketPriority @default(MEDIUM)
+  status            TicketStatus   @default(OPEN)
+  reporterName      String
+  reporterEmail     String
+  reporterRole      String?
+  pageUrl           String?
+  ipAddress         String?
+  userAgent         String?
+  assignedToId      String?
+  trackingTokenHash String
+  slaDueAt          DateTime?
+  firstRespondedAt  DateTime?
+  resolvedAt        DateTime?
+  closedAt          DateTime?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+
+  app         ConnectedApp?             @relation(fields: [appId], references: [id], onDelete: SetNull)
+  assignedTo  User?                     @relation("TicketAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  comments    SupportTicketComment[]
+  attachments SupportTicketAttachment[]
+
+  @@index([status, priority])
+  @@index([sourceAppCode, status])
+  @@index([reporterEmail])
+  @@index([assignedToId])
+  @@index([createdAt])
+}
+
+model SupportTicketComment {
+  id             String            @id @default(cuid())
+  ticketId       String
+  authorType     CommentAuthorType @default(IT_AGENT)
+  authorUserId   String?
+  authorName     String
+  authorEmail    String
+  body           String
+  isInternal     Boolean           @default(false)
+  emailedTo      String?
+  emailDelivered Boolean           @default(false)
+  createdAt      DateTime          @default(now())
+
+  ticket      SupportTicket             @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  authorUser  User?                     @relation(fields: [authorUserId], references: [id], onDelete: SetNull)
+  attachments SupportTicketAttachment[]
+
+  @@index([ticketId, createdAt])
+}
+
+model SupportTicketAttachment {
+  id        String   @id @default(cuid())
+  ticketId  String
+  commentId String?
+  filename  String
+  mimeType  String
+  sizeBytes Int
+  data      Bytes
+  createdAt DateTime @default(now())
+
+  ticket  SupportTicket         @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  comment SupportTicketComment? @relation(fields: [commentId], references: [id], onDelete: Cascade)
+
+  @@index([ticketId])
+  @@index([commentId])
+}
+
+model SystemSetting {
+  key         String   @id
+  value       String
+  description String?
+  updatedAt   DateTime @updatedAt
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String?
+  actorEmail String
+  action     String
+  targetType String
+  targetId   String?
+  details    Json?
+  ipAddress  String?
+  userAgent  String?
+  createdAt  DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([action])
+  @@index([targetType, targetId])
+  @@index([createdAt])
+}
