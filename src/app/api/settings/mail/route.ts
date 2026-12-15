@@ -11,10 +11,26 @@ const TestSchema = z.object({
   to: z.string().trim().email("Enter a valid test recipient email."),
 });
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   const user = await getSessionUser();
   if (!user) return apiError("Unauthorized", 401);
   if (!canManagePortalSettings(user.role)) return apiError("Forbidden", 403);
+
+  const reveal = new URL(request.url).searchParams.get("reveal") === "1";
+  if (reveal) {
+    const { ipAddress, userAgent } = extractClientMeta(request.headers);
+    const runtime = await SupportMailService.getRuntimeConfig();
+    await logSupportAudit({
+      userId: user.id,
+      actorEmail: user.email,
+      action: "SMTP_PASSWORD_REVEALED",
+      targetType: "SystemSetting",
+      targetId: "SMTP_PASS",
+      ipAddress,
+      userAgent,
+    });
+    return apiSuccess({ password: runtime.pass });
+  }
 
   const settings = await SupportMailService.getPublicSettings();
   return apiSuccess(settings);

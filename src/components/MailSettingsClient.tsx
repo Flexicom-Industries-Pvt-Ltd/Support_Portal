@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Eye, EyeOff, Loader2, Mail, Send } from "lucide-react";
+import { AlertTriangle, Check, Copy, Eye, EyeOff, Loader2, Mail, Send } from "lucide-react";
 import { toast } from "sonner";
 import type { SmtpPublicSettings } from "@/services/mail.service";
 
@@ -21,6 +21,8 @@ export function MailSettingsClient({ initial }: { initial: SmtpPublicSettings })
   const [pass, setPass] = useState("");
   const [hasPassword, setHasPassword] = useState(initial.hasPassword);
   const [showPass, setShowPass] = useState(false);
+  const [loadingReveal, setLoadingReveal] = useState(false);
+  const [copiedPass, setCopiedPass] = useState(false);
   const [fromName, setFromName] = useState(initial.fromName);
   const [fromEmail, setFromEmail] = useState(initial.fromEmail);
   const [supportEmail, setSupportEmail] = useState(initial.supportEmail);
@@ -60,6 +62,50 @@ export function MailSettingsClient({ initial }: { initial: SmtpPublicSettings })
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleToggleReveal = async () => {
+    if (showPass) {
+      setShowPass(false);
+      return;
+    }
+    if (!pass && hasPassword) {
+      setLoadingReveal(true);
+      try {
+        const res = await fetch("/api/settings/mail?reveal=1", { cache: "no-store" });
+        const j = await res.json().catch(() => null);
+        if (!res.ok) throw new Error(j?.error || "Unable to reveal stored password.");
+        setPass(j?.data?.password || "");
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : "Failed to reveal password.");
+        return;
+      } finally {
+        setLoadingReveal(false);
+      }
+    }
+    setShowPass(true);
+  };
+
+  const handleCopyPassword = async () => {
+    let secretToCopy = pass;
+    if (!secretToCopy && hasPassword) {
+      try {
+        const res = await fetch("/api/settings/mail?reveal=1", { cache: "no-store" });
+        const j = await res.json().catch(() => null);
+        if (res.ok) {
+          secretToCopy = j?.data?.password || "";
+          setPass(secretToCopy);
+        }
+      } catch {}
+    }
+    if (!secretToCopy) {
+      toast.error("No SMTP password stored to copy yet.");
+      return;
+    }
+    await navigator.clipboard.writeText(secretToCopy);
+    setCopiedPass(true);
+    toast.success("SMTP password copied");
+    setTimeout(() => setCopiedPass(false), 1800);
   };
 
   const handleTest = async () => {
@@ -109,6 +155,15 @@ export function MailSettingsClient({ initial }: { initial: SmtpPublicSettings })
       </div>
 
       <form onSubmit={handleSave} className="bg-white border border-slate-200 rounded-xl p-5 space-y-5 text-xs">
+        {enabled && !hasPassword && (
+          <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-900">
+            <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+            <span>
+              SMTP is enabled, but no password is stored yet in this portal&apos;s database. Enter your Zoho App Password below and save to activate outgoing emails.
+            </span>
+          </div>
+        )}
+
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-slate-500 font-medium">Quick presets:</span>
           {PRESETS.map((p) => (
@@ -172,7 +227,7 @@ export function MailSettingsClient({ initial }: { initial: SmtpPublicSettings })
           </div>
           <div>
             <label className="block font-semibold text-slate-700 mb-1">
-              SMTP Password {hasPassword ? "(Saved — enter to replace)" : ""}
+              SMTP Password {hasPassword ? "(Saved — click eye to view/copy)" : ""}
             </label>
             <div className="relative">
               <input
@@ -180,15 +235,41 @@ export function MailSettingsClient({ initial }: { initial: SmtpPublicSettings })
                 value={pass}
                 onChange={(e) => setPass(e.target.value)}
                 placeholder={hasPassword ? "••••••••••••" : "Enter SMTP app password"}
-                className="w-full h-9 pl-3 pr-9 border border-slate-200 rounded-lg"
+                className="w-full h-9 pl-3 pr-16 border border-slate-200 rounded-lg font-mono text-xs"
               />
-              <button
-                type="button"
-                onClick={() => setShowPass((v) => !v)}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400"
-              >
-                {showPass ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-              </button>
+              <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
+                {(hasPassword || pass) && (
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyPassword()}
+                    title="Copy SMTP password"
+                    aria-label="Copy SMTP password"
+                    className="h-6 w-6 rounded hover:bg-slate-100 text-slate-500 hover:text-slate-800 flex items-center justify-center cursor-pointer"
+                  >
+                    {copiedPass ? (
+                      <Check className="h-3.5 w-3.5 text-emerald-600" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" />
+                    )}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={loadingReveal}
+                  onClick={() => void handleToggleReveal()}
+                  title={showPass ? "Hide password" : "Reveal password"}
+                  aria-label={showPass ? "Hide password" : "Reveal password"}
+                  className="h-6 w-6 rounded hover:bg-slate-100 text-slate-500 hover:text-slate-800 flex items-center justify-center cursor-pointer"
+                >
+                  {loadingReveal ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : showPass ? (
+                    <EyeOff className="h-3.5 w-3.5" />
+                  ) : (
+                    <Eye className="h-3.5 w-3.5" />
+                  )}
+                </button>
+              </div>
             </div>
           </div>
         </div>
