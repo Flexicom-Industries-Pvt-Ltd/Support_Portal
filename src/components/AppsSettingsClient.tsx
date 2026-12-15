@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { AppWindow, Check, Copy, KeyRound, Plus, RefreshCw, X } from "lucide-react";
+import { AppWindow, Check, Copy, KeyRound, Pencil, Plus, RefreshCw, X } from "lucide-react";
 import { toast } from "sonner";
 
 export interface ConnectedAppItem {
@@ -20,13 +20,35 @@ export interface ConnectedAppItem {
 export function AppsSettingsClient({ initialApps }: { initialApps: ConnectedAppItem[] }) {
   const [apps, setApps] = useState<ConnectedAppItem[]>(initialApps);
   const [modalOpen, setModalOpen] = useState(false);
+  const [editingApp, setEditingApp] = useState<ConnectedAppItem | null>(null);
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
   const [baseUrl, setBaseUrl] = useState("");
   const [notifyEmail, setNotifyEmail] = useState("");
   const [saving, setSaving] = useState(false);
   const [revealedKey, setRevealedKey] = useState<{ code: string; key: string } | null>(null);
   const [copied, setCopied] = useState(false);
+
+  const openCreateModal = () => {
+    setEditingApp(null);
+    setCode("");
+    setName("");
+    setDescription("");
+    setBaseUrl("");
+    setNotifyEmail("");
+    setModalOpen(true);
+  };
+
+  const openEditModal = (app: ConnectedAppItem) => {
+    setEditingApp(app);
+    setCode(app.code);
+    setName(app.name);
+    setDescription(app.description || "");
+    setBaseUrl(app.baseUrl || "");
+    setNotifyEmail(app.notifyEmail || "");
+    setModalOpen(true);
+  };
 
   const reload = async () => {
     const res = await fetch("/api/settings/apps", { cache: "no-store" });
@@ -118,7 +140,7 @@ export function AppsSettingsClient({ initialApps }: { initialApps: ConnectedAppI
 
         <button
           type="button"
-          onClick={() => setModalOpen(true)}
+          onClick={openCreateModal}
           className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer"
         >
           <Plus className="h-3.5 w-3.5" />
@@ -153,6 +175,7 @@ export function AppsSettingsClient({ initialApps }: { initialApps: ConnectedAppI
       )}
 
       <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+        <div className="overflow-x-auto">
         <table className="w-full text-xs">
           <thead className="bg-slate-50 border-b border-slate-200">
             <tr className="text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">
@@ -189,6 +212,13 @@ export function AppsSettingsClient({ initialApps }: { initialApps: ConnectedAppI
                   <div className="inline-flex items-center gap-1.5">
                     <button
                       type="button"
+                      onClick={() => openEditModal(app)}
+                      className="inline-flex items-center gap-1 h-7 px-2.5 rounded border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium cursor-pointer"
+                    >
+                      <Pencil className="h-3 w-3" /> Edit
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => void handleRotate(app)}
                       className="inline-flex items-center gap-1 h-7 px-2.5 rounded border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium cursor-pointer"
                     >
@@ -207,24 +237,61 @@ export function AppsSettingsClient({ initialApps }: { initialApps: ConnectedAppI
             ))}
           </tbody>
         </table>
+        </div>
       </div>
 
       {modalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4">
           <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-md p-5 space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h2 className="text-sm font-bold text-slate-900">Register Connected ERP</h2>
+              <h2 className="text-sm font-bold text-slate-900">
+                {editingApp ? `Edit Connected ERP (${editingApp.code})` : "Register Connected ERP"}
+              </h2>
               <button type="button" onClick={() => setModalOpen(false)}><X className="h-4 w-4 text-slate-400" /></button>
             </div>
-            <form onSubmit={handleCreate} className="space-y-3 text-xs">
+            <form
+              onSubmit={async (e) => {
+                if (!editingApp) {
+                  await handleCreate(e);
+                  return;
+                }
+                e.preventDefault();
+                setSaving(true);
+                try {
+                  const res = await fetch("/api/settings/apps", {
+                    method: "PATCH",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      id: editingApp.id,
+                      name: name.trim(),
+                      description: description.trim(),
+                      baseUrl: baseUrl.trim(),
+                      notifyEmail: notifyEmail.trim(),
+                    }),
+                  });
+                  const j = await res.json().catch(() => null);
+                  if (!res.ok) throw new Error(j?.error || "Failed to update ERP.");
+                  setModalOpen(false);
+                  setEditingApp(null);
+                  await reload();
+                  toast.success("Connected ERP updated");
+                } catch (err) {
+                  toast.error(err instanceof Error ? err.message : "Update failed.");
+                } finally {
+                  setSaving(false);
+                }
+              }}
+              className="space-y-3 text-xs"
+            >
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">App Code *</label>
                 <input
                   required
+                  disabled={Boolean(editingApp)}
                   value={code}
                   onChange={(e) => setCode(e.target.value)}
                   placeholder="UNIT2_ERP"
-                  className="w-full h-9 px-2.5 border border-slate-200 rounded-lg font-mono uppercase"
+                  className="w-full h-9 px-2.5 border border-slate-200 rounded-lg font-mono uppercase disabled:bg-slate-100 disabled:text-slate-500"
                 />
               </div>
               <div>
@@ -238,12 +305,21 @@ export function AppsSettingsClient({ initialApps }: { initialApps: ConnectedAppI
                 />
               </div>
               <div>
+                <label className="block font-semibold text-slate-700 mb-1">Description (Optional)</label>
+                <input
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="Central Weaving & Plant ERP"
+                  className="w-full h-9 px-2.5 border border-slate-200 rounded-lg"
+                />
+              </div>
+              <div>
                 <label className="block font-semibold text-slate-700 mb-1">Base URL (Optional)</label>
                 <input
                   type="url"
                   value={baseUrl}
                   onChange={(e) => setBaseUrl(e.target.value)}
-                  placeholder="https://unit2.flexicom.in"
+                  placeholder="https://plexi-erp.vercel.app"
                   className="w-full h-9 px-2.5 border border-slate-200 rounded-lg"
                 />
               </div>
@@ -262,7 +338,13 @@ export function AppsSettingsClient({ initialApps }: { initialApps: ConnectedAppI
                   Cancel
                 </button>
                 <button type="submit" disabled={saving} className="h-9 px-4 rounded-lg bg-slate-900 text-white font-semibold cursor-pointer">
-                  {saving ? "Registering..." : "Create & Issue Key"}
+                  {saving
+                    ? editingApp
+                      ? "Saving..."
+                      : "Registering..."
+                    : editingApp
+                      ? "Save Changes"
+                      : "Create & Issue Key"}
                 </button>
               </div>
             </form>

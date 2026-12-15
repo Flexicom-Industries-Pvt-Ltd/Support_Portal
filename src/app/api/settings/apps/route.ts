@@ -27,6 +27,7 @@ const PatchAppSchema = z.object({
   notifyEmail: z.string().trim().email().optional().or(z.literal("")),
   baseUrl: z.string().trim().url().optional().or(z.literal("")),
   name: z.string().trim().min(2).max(80).optional(),
+  description: z.string().trim().max(240).optional().or(z.literal("")),
 });
 
 export async function GET() {
@@ -128,6 +129,7 @@ export async function PATCH(request: NextRequest) {
   const data: Record<string, unknown> = {};
   if (parsed.data.isActive !== undefined) data.isActive = parsed.data.isActive;
   if (parsed.data.name !== undefined) data.name = parsed.data.name;
+  if (parsed.data.description !== undefined) data.description = parsed.data.description || null;
   if (parsed.data.baseUrl !== undefined) data.baseUrl = parsed.data.baseUrl || null;
   if (parsed.data.notifyEmail !== undefined) data.notifyEmail = parsed.data.notifyEmail || null;
   if (parsed.data.rotateKey) {
