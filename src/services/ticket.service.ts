@@ -16,6 +16,7 @@ import {
   buildReporterReceiptEmail,
   buildRequesterFollowupEmail,
 } from "@/lib/mail-templates";
+import { resolvePublicBaseUrl } from "@/lib/url";
 import { SupportMailService } from "@/services/mail.service";
 
 export interface ValidatedUpload {
@@ -33,10 +34,6 @@ const SLA_HOURS_BY_PRIORITY: Record<TicketPriority, number> = {
 
 function sanitizeHeaderName(val: string): string {
   return val.replace(/[\r\n"<>]/g, " ").trim().slice(0, 80);
-}
-
-function getBaseUrl(): string {
-  return (process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3001").replace(/\/+$/, "");
 }
 
 async function generateTicketRef(tx: Prisma.TransactionClient): Promise<string> {
@@ -68,6 +65,7 @@ export class TicketService {
     userAgent?: string | null;
     actorUserId?: string | null;
     attachment?: ValidatedUpload | null;
+    baseUrl?: string;
   }) {
     const cleanName = sanitizeHeaderName(params.reporterName) || "ERP User";
     const cleanEmail = params.reporterEmail.trim().toLowerCase();
@@ -119,7 +117,7 @@ export class TicketService {
       return { ticket, trackingToken: token };
     });
 
-    const baseUrl = getBaseUrl();
+    const baseUrl = params.baseUrl || resolvePublicBaseUrl();
     const trackingUrl = `${baseUrl}/track/${created.ticket.ticketRef}?t=${encodeURIComponent(
       created.trackingToken
     )}`;
@@ -236,6 +234,7 @@ export class TicketService {
     attachment?: ValidatedUpload | null;
     ipAddress?: string | null;
     userAgent?: string | null;
+    baseUrl?: string;
   }) {
     const ticket = await db.supportTicket.findUnique({
       where: { ticketRef: params.ticketRef },
@@ -245,7 +244,7 @@ export class TicketService {
       throw new ApiError("Support ticket not found.", 404);
     }
 
-    const baseUrl = getBaseUrl();
+    const baseUrl = params.baseUrl || resolvePublicBaseUrl();
     const token = deriveTrackingToken(ticket.ticketRef, ticket.reporterEmail);
     const trackingUrl = `${baseUrl}/track/${ticket.ticketRef}?t=${encodeURIComponent(token)}`;
 
@@ -365,6 +364,7 @@ export class TicketService {
     body: string;
     ipAddress?: string | null;
     userAgent?: string | null;
+    baseUrl?: string;
   }) {
     const ticket = await db.supportTicket.findUnique({
       where: { ticketRef: params.ticketRef },
@@ -400,7 +400,7 @@ export class TicketService {
     const cfg = await SupportMailService.getRuntimeConfig();
     const itRecipient = (ticket.app?.notifyEmail || cfg.supportEmail || "").trim();
     if (cfg.enabled && itRecipient) {
-      const baseUrl = getBaseUrl();
+      const baseUrl = params.baseUrl || resolvePublicBaseUrl();
       const portalUrl = `${baseUrl}/tickets/${ticket.ticketRef}`;
       const rendered = buildRequesterFollowupEmail({
         ticketRef: ticket.ticketRef,

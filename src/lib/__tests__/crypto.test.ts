@@ -8,6 +8,7 @@ import {
   hashApiKey,
   verifyDerivedTrackingToken,
 } from "@/lib/crypto";
+import { resolvePublicBaseUrl } from "@/lib/url";
 
 describe("Support Portal crypto & validation helpers", () => {
   it("encrypts and decrypts secrets using AES-256-GCM", () => {
@@ -35,5 +36,18 @@ describe("Support Portal crypto & validation helpers", () => {
     const pngHeader = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
     expect(detectSafeImageType(pngHeader)).toEqual({ ext: "png", mime: "image/png" });
     expect(detectSafeImageType(Buffer.from("<script>alert(1)</script>"))).toBeNull();
+  });
+
+  it("resolves forwarded Vercel origin before falling back to localhost", () => {
+    const hdrs = new Headers({
+      "x-forwarded-host": "support-portal-xi.vercel.app",
+      "x-forwarded-proto": "https",
+    });
+    process.env.NEXT_PUBLIC_APP_URL = "http://localhost:3001";
+    expect(resolvePublicBaseUrl(hdrs)).toBe("https://support-portal-xi.vercel.app");
+
+    process.env.NEXT_PUBLIC_APP_URL = "https://support.flexicom.in/";
+    expect(resolvePublicBaseUrl(hdrs)).toBe("https://support.flexicom.in");
+    delete process.env.NEXT_PUBLIC_APP_URL;
   });
 });

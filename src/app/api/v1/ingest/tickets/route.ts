@@ -3,6 +3,7 @@ import { TicketCategory, TicketPriority, TicketSource } from "@/generated/prisma
 import { db } from "@/lib/db";
 import { apiError, apiSuccess, ApiError } from "@/lib/api-response";
 import { extractClientMeta } from "@/lib/audit";
+import { resolvePublicBaseUrl } from "@/lib/url";
 import { detectSafeImageType, hashApiKey, MAX_ATTACHMENT_BYTES } from "@/lib/crypto";
 import { TicketService, ValidatedUpload } from "@/services/ticket.service";
 import { z } from "zod";
@@ -125,6 +126,7 @@ export async function POST(request: NextRequest) {
       ipAddress: parsed.data.clientIp || ipAddress,
       userAgent,
       attachment,
+      baseUrl: resolvePublicBaseUrl(request.headers),
     });
 
     return apiSuccess(result, 201);

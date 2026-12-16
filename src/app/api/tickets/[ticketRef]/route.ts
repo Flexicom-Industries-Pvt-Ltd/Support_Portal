@@ -5,6 +5,7 @@ import { canRespondToTickets, getSessionUser } from "@/lib/auth";
 import { apiError, apiSuccess } from "@/lib/api-response";
 import { extractClientMeta, logSupportAudit } from "@/lib/audit";
 import { deriveTrackingToken } from "@/lib/crypto";
+import { resolvePublicBaseUrl } from "@/lib/url";
 import { z } from "zod";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +18,7 @@ const UpdateTicketSchema = z.object({
 });
 
 export async function GET(
-  _req: NextRequest,
+  request: NextRequest,
   context: { params: Promise<{ ticketRef: string }> }
 ) {
   const user = await getSessionUser();
@@ -48,7 +49,7 @@ export async function GET(
   if (!ticket) return apiError("Ticket not found.", 404);
 
   const trackingToken = deriveTrackingToken(ticket.ticketRef, ticket.reporterEmail);
-  const baseUrl = (process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3001").replace(/\/+$/, "");
+  const baseUrl = resolvePublicBaseUrl(request.headers);
 
   const agents = await db.user.findMany({
     where: { isActive: true, role: { in: ["SUPERADMIN", "IT_ADMIN", "SUPPORT_AGENT"] } },

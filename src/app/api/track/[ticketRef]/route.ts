@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { apiError, apiSuccess, ApiError } from "@/lib/api-response";
 import { extractClientMeta } from "@/lib/audit";
+import { resolvePublicBaseUrl } from "@/lib/url";
 import { verifyDerivedTrackingToken } from "@/lib/crypto";
 import { TicketService } from "@/services/ticket.service";
 import { z } from "zod";
@@ -98,6 +99,7 @@ export async function POST(
       body: parsed.data.body,
       ipAddress,
       userAgent,
+      baseUrl: resolvePublicBaseUrl(request.headers),
     });
     return apiSuccess(res, 201);
   } catch (err) {

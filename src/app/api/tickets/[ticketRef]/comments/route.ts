@@ -3,6 +3,7 @@ import { TicketStatus } from "@/generated/prisma";
 import { canRespondToTickets, getSessionUser } from "@/lib/auth";
 import { apiError, apiSuccess, ApiError } from "@/lib/api-response";
 import { extractClientMeta } from "@/lib/audit";
+import { resolvePublicBaseUrl } from "@/lib/url";
 import { detectSafeImageType, MAX_ATTACHMENT_BYTES } from "@/lib/crypto";
 import { TicketService, ValidatedUpload } from "@/services/ticket.service";
 import { z } from "zod";
@@ -77,6 +78,7 @@ export async function POST(
       attachment,
       ipAddress,
       userAgent,
+      baseUrl: resolvePublicBaseUrl(request.headers),
     });
 
     return apiSuccess(

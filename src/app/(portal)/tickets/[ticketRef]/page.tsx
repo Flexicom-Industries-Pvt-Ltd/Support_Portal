@@ -1,4 +1,6 @@
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
+import { resolvePublicBaseUrl } from "@/lib/url";
 import { db } from "@/lib/db";
 import { canRespondToTickets, requireSessionUser } from "@/lib/auth";
 import { deriveTrackingToken } from "@/lib/crypto";
@@ -40,7 +42,8 @@ export default async function TicketDetailPage({
     select: { id: true, name: true, email: true, role: true },
   });
 
-  const baseUrl = (process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3001").replace(/\/+$/, "");
+  const hdrs = await headers();
+  const baseUrl = resolvePublicBaseUrl(hdrs);
   const token = deriveTrackingToken(ticket.ticketRef, ticket.reporterEmail);
 
   const initialTicket: TicketDetailData = {
