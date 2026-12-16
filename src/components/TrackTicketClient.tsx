@@ -6,7 +6,6 @@ import {
   AlertCircle,
   CheckCircle2,
   Clock,
-  Headphones,
   Loader2,
   Paperclip,
   Send,
@@ -16,7 +15,10 @@ import {
 import { toast } from "sonner";
 import {
   categoryLabel,
+  getInitials,
+  priorityDotClass,
   priorityPillClass,
+  statusDotClass,
   statusLabel,
   statusPillClass,
 } from "@/components/TicketBadges";
@@ -109,66 +111,79 @@ export function TrackTicketClient({
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col">
-      <header className="h-14 bg-white border-b border-slate-200 px-4 sm:px-8 flex items-center justify-between">
+    <div className="min-h-screen bg-[#FBFBFA] flex flex-col">
+      <header className="h-14 bg-white border-b border-[#EAEAEA] px-4 sm:px-8 flex items-center justify-between">
         <div className="flex items-center gap-2.5">
           <img
             src="/icon-192x192.png"
             alt="Flexicom"
-            className="h-8 w-8 rounded-lg border border-slate-200 p-1 bg-white"
+            className="h-7 w-7 rounded-md border border-[#EAEAEA] p-1 bg-white"
           />
           <div>
-            <div className="text-sm font-bold text-slate-900">Flexicom IT Support</div>
-            <div className="text-[11px] text-slate-500">Ticket Status & Conversation</div>
+            <div className="text-[13px] font-semibold text-[#111111]">Flexicom Support</div>
+            <div className="text-[10px] text-[#787774]">Ticket Status Tracker</div>
           </div>
         </div>
-        <span className="inline-flex items-center gap-1 text-xs text-slate-500">
-          <Headphones className="h-3.5 w-3.5 text-sky-600" />
-          Self-Service Tracker
-        </span>
+        <span className="text-[11px] font-medium text-[#787774]">Live Ticket View</span>
       </header>
 
-      <main className="flex-1 max-w-3xl w-full mx-auto p-4 sm:p-6 space-y-5">
+      <main className="flex-1 max-w-3xl w-full mx-auto p-4 sm:p-8 space-y-5 animate-enter">
         {loading ? (
-          <div className="bg-white border border-slate-200 rounded-xl p-12 text-center text-xs text-slate-500">
-            <Loader2 className="h-5 w-5 animate-spin mx-auto mb-2 text-sky-600" />
+          <div className="bg-white border border-[#EAEAEA] rounded-xl p-12 text-center text-xs text-[#787774]">
+            <Loader2 className="h-5 w-5 animate-spin mx-auto mb-2 text-[#111111]" />
             Loading ticket details...
           </div>
         ) : errorMsg || !ticket ? (
-          <div className="bg-white border border-rose-200 rounded-xl p-8 text-center space-y-2">
-            <AlertCircle className="h-8 w-8 text-rose-500 mx-auto" />
-            <h1 className="text-base font-semibold text-slate-900">Tracking Link Unavailable</h1>
-            <p className="text-xs text-slate-600">{errorMsg}</p>
+          <div className="bg-white border border-[#F9D0D2] rounded-xl p-8 text-center space-y-2">
+            <AlertCircle className="h-8 w-8 text-[#9F2F2D] mx-auto" />
+            <h1 className="text-base font-semibold text-[#111111]">Tracking Link Unavailable</h1>
+            <p className="text-xs text-[#787774]">{errorMsg}</p>
           </div>
         ) : (
           <>
-            <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-2xs space-y-4">
+            <div className="bg-white border border-[#EAEAEA] rounded-xl p-6 space-y-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="space-y-1">
+                <div className="space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-800 border border-slate-200">
+                    <span className="font-mono text-xs font-medium text-[#787774]">
                       {ticket.ticketRef}
                     </span>
-                    <span className="text-xs font-medium px-2 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-200">
+                    <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-[#F4F4F2] text-[#37352F] border border-[#E6E6E2]">
                       {ticket.sourceAppName}
                     </span>
-                    <span className={`text-xs font-semibold px-2 py-0.5 rounded border ${statusPillClass(ticket.status)}`}>
+                    <span
+                      className={`inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-0.5 rounded-full border ${statusPillClass(
+                        ticket.status
+                      )}`}
+                    >
+                      <span className={`w-1.5 h-1.5 rounded-full ${statusDotClass(ticket.status)}`} />
                       {statusLabel(ticket.status)}
                     </span>
-                    <span className={`text-xs font-semibold px-2 py-0.5 rounded border ${priorityPillClass(ticket.priority)}`}>
+                    <span
+                      className={`inline-flex items-center gap-1 text-[10px] font-medium uppercase tracking-wider px-2 py-0.5 rounded-full border ${priorityPillClass(
+                        ticket.priority
+                      )}`}
+                    >
+                      <span className={`w-1.5 h-1.5 rounded-full ${priorityDotClass(ticket.priority)}`} />
                       {ticket.priority}
                     </span>
                   </div>
-                  <h1 className="text-lg font-bold text-slate-900 pt-1">{ticket.subject}</h1>
+                  <h1 className="text-xl font-semibold tracking-[-0.02em] text-[#111111] pt-1">
+                    {ticket.subject}
+                  </h1>
                 </div>
 
-                <div className="text-right text-xs text-slate-500 space-y-0.5">
-                  <div>Assigned: <strong className="text-slate-800">{ticket.assignedToName}</strong></div>
-                  <div>Category: <strong className="text-slate-800">{categoryLabel(ticket.category)}</strong></div>
+                <div className="text-right text-xs text-[#787774] space-y-0.5">
+                  <div>
+                    Assignee: <strong className="text-[#111111] font-medium">{ticket.assignedToName}</strong>
+                  </div>
+                  <div>
+                    Category: <strong className="text-[#111111] font-medium">{categoryLabel(ticket.category)}</strong>
+                  </div>
                 </div>
               </div>
 
-              <div className="rounded-lg bg-slate-50 border border-slate-200 p-3.5 text-sm text-slate-800 whitespace-pre-wrap leading-relaxed">
+              <div className="rounded-lg bg-[#FBFBFA] border border-[#EAEAEA] p-4 text-[13.5px] text-[#2F3437] whitespace-pre-wrap leading-relaxed">
                 {ticket.description}
               </div>
 
@@ -181,9 +196,9 @@ export function TrackTicketClient({
                         key={att.id}
                         type="button"
                         onClick={() => setZoomImgUrl(imgSrc)}
-                        className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer"
+                        className="inline-flex items-center gap-2 px-3 py-1.5 rounded-md border border-[#EAEAEA] bg-white hover:bg-[#F7F6F3] text-xs font-medium text-[#37352F] cursor-pointer"
                       >
-                        <Paperclip className="h-3.5 w-3.5 text-slate-400" />
+                        <Paperclip className="h-3.5 w-3.5 text-[#787774]" />
                         <span>{att.filename}</span>
                       </button>
                     );
@@ -191,7 +206,7 @@ export function TrackTicketClient({
                 </div>
               )}
 
-              <div className="flex flex-wrap items-center gap-4 pt-2 border-t border-slate-100 text-[11px] text-slate-500">
+              <div className="flex flex-wrap items-center gap-4 pt-3 border-t border-[#F1F1EE] text-[11px] text-[#787774]">
                 <span className="inline-flex items-center gap-1">
                   <User className="h-3 w-3" /> {ticket.reporterName} ({ticket.reporterEmail})
                 </span>
@@ -199,20 +214,20 @@ export function TrackTicketClient({
                   <Clock className="h-3 w-3" /> Opened {format(new Date(ticket.createdAt), "dd MMM yyyy, hh:mm a")}
                 </span>
                 {ticket.resolvedAt && (
-                  <span className="inline-flex items-center gap-1 text-emerald-700 font-medium">
+                  <span className="inline-flex items-center gap-1 text-[#346538] font-medium">
                     <CheckCircle2 className="h-3 w-3" /> Resolved {format(new Date(ticket.resolvedAt), "dd MMM yyyy, hh:mm a")}
                   </span>
                 )}
               </div>
             </div>
 
-            <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-2xs space-y-4">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                Conversation History ({ticket.comments.length})
+            <div className="bg-white border border-[#EAEAEA] rounded-xl p-6 space-y-4">
+              <h2 className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#787774]">
+                Conversation ({ticket.comments.length})
               </h2>
 
               {ticket.comments.length === 0 ? (
-                <p className="text-xs text-slate-500 py-4 text-center">
+                <p className="text-xs text-[#9A9A95] py-4 text-center">
                   No replies yet. Our IT support team will respond shortly.
                 </p>
               ) : (
@@ -222,26 +237,29 @@ export function TrackTicketClient({
                     return (
                       <div
                         key={c.id}
-                        className={`rounded-lg border p-3.5 ${
-                          isIt ? "bg-sky-50/50 border-sky-200" : "bg-white border-slate-200"
+                        className={`rounded-lg border p-4 ${
+                          isIt ? "bg-[#F7F9FB] border-[#EAEAEA]" : "bg-white border-[#EAEAEA]"
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2 mb-1.5">
                           <div className="flex items-center gap-2">
-                            <span className="text-xs font-bold text-slate-900">{c.authorName}</span>
+                            <div className="h-6 w-6 rounded bg-[#F4F4F2] border border-[#EAEAEA] text-[10px] font-semibold text-[#37352F] flex items-center justify-center">
+                              {getInitials(c.authorName)}
+                            </div>
+                            <span className="text-xs font-semibold text-[#111111]">{c.authorName}</span>
                             <span
-                              className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${
-                                isIt ? "bg-sky-100 text-sky-800" : "bg-slate-100 text-slate-600"
+                              className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+                                isIt ? "bg-[#E1F3FE] text-[#1F6C9F]" : "bg-[#F4F4F2] text-[#5C5C58]"
                               }`}
                             >
                               {isIt ? "IT Support" : "You"}
                             </span>
                           </div>
-                          <span className="text-[11px] text-slate-500">
+                          <span className="text-[11px] text-[#787774]">
                             {format(new Date(c.createdAt), "dd MMM yyyy, hh:mm a")}
                           </span>
                         </div>
-                        <p className="text-sm text-slate-800 whitespace-pre-wrap">{c.body}</p>
+                        <p className="text-[13px] leading-[1.6] text-[#2F3437] whitespace-pre-wrap">{c.body}</p>
                         {c.attachments.length > 0 && (
                           <div className="mt-2 flex flex-wrap gap-2">
                             {c.attachments.map((att) => (
@@ -251,7 +269,7 @@ export function TrackTicketClient({
                                 onClick={() =>
                                   setZoomImgUrl(`/api/attachments/${att.id}?t=${encodeURIComponent(token)}`)
                                 }
-                                className="inline-flex items-center gap-1 text-xs text-sky-700 hover:underline cursor-pointer"
+                                className="inline-flex items-center gap-1 text-xs text-[#1F6C9F] hover:underline cursor-pointer"
                               >
                                 <Paperclip className="h-3 w-3" /> {att.filename}
                               </button>
@@ -265,8 +283,8 @@ export function TrackTicketClient({
               )}
 
               {ticket.status !== "CLOSED" && (
-                <form onSubmit={handleReply} className="pt-3 border-t border-slate-200 space-y-2.5">
-                  <label htmlFor="followup" className="block text-xs font-semibold text-slate-700">
+                <form onSubmit={handleReply} className="pt-4 border-t border-[#EAEAEA] space-y-2.5">
+                  <label htmlFor="followup" className="block text-xs font-medium text-[#37352F]">
                     Add Follow-Up Reply
                   </label>
                   <textarea
@@ -275,13 +293,13 @@ export function TrackTicketClient({
                     value={replyBody}
                     onChange={(e) => setReplyBody(e.target.value)}
                     placeholder="Write additional context or confirm if the issue is resolved..."
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-slate-900"
+                    className="w-full px-3.5 py-2.5 text-[13px] border border-[#EAEAEA] rounded-lg focus:outline-none focus:border-[#111111]"
                   />
                   <div className="flex justify-end">
                     <button
                       type="submit"
                       disabled={sending || replyBody.trim().length < 2}
-                      className="inline-flex items-center gap-1.5 h-9 px-4 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 h-8 px-4 rounded-md bg-[#111111] hover:bg-[#2F3437] text-white text-xs font-medium disabled:opacity-45 cursor-pointer"
                     >
                       {sending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
                       Send Reply to IT
@@ -296,13 +314,13 @@ export function TrackTicketClient({
 
       {zoomImgUrl && (
         <div
-          className="fixed inset-0 z-50 bg-slate-900/80 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4"
           onClick={() => setZoomImgUrl(null)}
         >
           <button
             type="button"
             onClick={() => setZoomImgUrl(null)}
-            className="absolute top-4 right-4 h-9 w-9 rounded-full bg-white text-slate-900 flex items-center justify-center"
+            className="absolute top-4 right-4 h-9 w-9 rounded-full bg-white text-[#111111] flex items-center justify-center"
             aria-label="Close preview"
           >
             <X className="h-4 w-4" />
@@ -310,7 +328,7 @@ export function TrackTicketClient({
           <img
             src={zoomImgUrl}
             alt="Ticket attachment"
-            className="max-w-full max-h-[88vh] rounded-lg border border-slate-700 shadow-2xl"
+            className="max-w-full max-h-[88vh] rounded-lg border border-white/15"
           />
         </div>
       )}

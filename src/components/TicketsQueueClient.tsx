@@ -1,12 +1,12 @@
 "use client";
 
 import React, { useCallback, useMemo, useState } from "react";
-import Link from "next/link";
-import { format } from "date-fns";
+import { useRouter } from "next/navigation";
+import { format, formatDistanceToNow } from "date-fns";
 import {
+  ChevronRight,
   Download,
-  ExternalLink,
-  Filter,
+  Inbox,
   Loader2,
   MessageSquare,
   Paperclip,
@@ -18,7 +18,10 @@ import {
 import { toast } from "sonner";
 import {
   categoryLabel,
+  getInitials,
+  priorityDotClass,
   priorityPillClass,
+  statusDotClass,
   statusLabel,
   statusPillClass,
 } from "@/components/TicketBadges";
@@ -60,21 +63,24 @@ export function TicketsQueueClient({
   initialStatus = "ALL",
   initialPriority = "ALL",
   initialApp = "ALL",
+  initialSearch = "",
   canCreate,
 }: {
   initialData: TicketsPayload;
   initialStatus?: string;
   initialPriority?: string;
   initialApp?: string;
+  initialSearch?: string;
   canCreate: boolean;
 }) {
+  const router = useRouter();
   const [data, setData] = useState<TicketsPayload>(initialData);
   const [status, setStatus] = useState(initialStatus);
   const [priority, setPriority] = useState(initialPriority);
   const [category, setCategory] = useState("ALL");
   const [appFilter, setAppFilter] = useState(initialApp);
   const [assignee, setAssignee] = useState("ALL");
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(initialSearch);
   const [loading, setLoading] = useState(false);
 
   // New Ticket Modal
@@ -137,6 +143,30 @@ export function TicketsQueueClient({
     );
   }, [data.tickets, search]);
 
+  const hasActiveFilter =
+    status !== "ALL" ||
+    priority !== "ALL" ||
+    category !== "ALL" ||
+    appFilter !== "ALL" ||
+    assignee !== "ALL" ||
+    search.trim().length > 0;
+
+  const resetAllFilters = () => {
+    setStatus("ALL");
+    setPriority("ALL");
+    setCategory("ALL");
+    setAppFilter("ALL");
+    setAssignee("ALL");
+    setSearch("");
+    void fetchTickets({
+      nextStatus: "ALL",
+      nextPriority: "ALL",
+      nextCategory: "ALL",
+      nextApp: "ALL",
+      nextAssignee: "ALL",
+    });
+  };
+
   const handleExportExcel = async () => {
     if (visibleTickets.length === 0) {
       toast.info("No tickets match current filters.");
@@ -195,293 +225,343 @@ export function TicketsQueueClient({
     }
   };
 
+  const tabs = [
+    { val: "ALL", label: "All", count: data.counts.total },
+    { val: "OPEN", label: "Open", count: data.counts.open },
+    { val: "IN_PROGRESS", label: "In Progress", count: data.counts.inProgress },
+    { val: "WAITING_ON_USER", label: "Waiting", count: data.counts.waitingOnUser },
+    { val: "RESOLVED", label: "Resolved", count: data.counts.resolved },
+  ] as const;
+
   return (
     <div className="space-y-4">
-      {/* Top Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-white border border-slate-200 rounded-xl px-4 py-3.5">
+      {/* Clean Editorial Header */}
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-lg font-bold tracking-tight text-slate-900">IT Support Ticket Queue</h1>
-          <p className="text-xs text-slate-500">
-            Track, assign, and reply via email across all connected ERP systems.
+          <h1 className="text-2xl font-semibold tracking-[-0.025em] text-[#111111]">
+            Tickets Queue
+          </h1>
+          <p className="text-[13px] text-[#787774] mt-0.5">
+            Track incoming requests, assign owners, and reply cleanly via email.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={handleExportExcel}
-            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer"
+            title="Export filtered tickets to Excel"
+            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md border border-[#EAEAEA] bg-white hover:bg-[#F7F6F3] text-xs font-medium text-[#37352F] transition-colors cursor-pointer"
           >
-            <Download className="h-3.5 w-3.5" />
-            Export Excel
+            <Download className="h-3.5 w-3.5 text-[#787774]" />
+            <span>Export</span>
           </button>
 
           <button
             type="button"
             disabled={loading}
             onClick={() => void fetchTickets()}
-            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer"
+            title="Refresh queue"
+            className="inline-flex items-center justify-center h-8 w-8 rounded-md border border-[#EAEAEA] bg-white hover:bg-[#F7F6F3] text-[#37352F] transition-colors cursor-pointer"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-            Refresh
           </button>
 
           {canCreate && (
             <button
               type="button"
               onClick={() => setNewOpen(true)}
-              className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer"
+              className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-md bg-[#111111] hover:bg-[#2F3437] text-white text-xs font-medium transition-all active:scale-[0.98] cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" />
-              New Ticket
+              <span>New Ticket</span>
             </button>
           )}
         </div>
       </div>
 
-      {/* Quick Status Pills */}
-      <div className="flex flex-wrap items-center gap-2">
-        {(
-          [
-            ["ALL", `All (${data.counts.total})`],
-            ["OPEN", `Open (${data.counts.open})`],
-            ["IN_PROGRESS", `In Progress (${data.counts.inProgress})`],
-            ["WAITING_ON_USER", `Waiting User (${data.counts.waitingOnUser})`],
-            ["RESOLVED", `Resolved (${data.counts.resolved})`],
-          ] as const
-        ).map(([val, label]) => (
-          <button
-            key={val}
-            type="button"
-            onClick={() => {
-              setStatus(val);
-              void fetchTickets({ nextStatus: val });
-            }}
-            className={`h-8 px-3 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
-              status === val
-                ? "bg-slate-900 text-white border-slate-900"
-                : "bg-white text-slate-600 border-slate-200 hover:border-slate-300"
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      {/* Unified Linear-style Ticket Surface */}
+      <div className="bg-white border border-[#EAEAEA] rounded-xl overflow-hidden">
+        {/* Segmented Tabs Header */}
+        <div className="px-4 border-b border-[#EAEAEA] flex items-center justify-between gap-3 overflow-x-auto">
+          <div className="flex items-center gap-1">
+            {tabs.map((tab) => {
+              const active = status === tab.val;
+              return (
+                <button
+                  key={tab.val}
+                  type="button"
+                  onClick={() => {
+                    setStatus(tab.val);
+                    void fetchTickets({ nextStatus: tab.val });
+                  }}
+                  className={`relative py-3 px-3 text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
+                    active ? "text-[#111111] font-semibold" : "text-[#787774] hover:text-[#111111]"
+                  }`}
+                >
+                  <span>{tab.label}</span>
+                  <span
+                    className={`font-mono text-[10px] px-1.5 py-0.5 rounded tabular-nums ${
+                      active ? "bg-[#111111] text-white" : "bg-[#F4F4F2] text-[#787774]"
+                    }`}
+                  >
+                    {tab.count}
+                  </span>
+                  {active && (
+                    <span className="absolute bottom-0 left-2 right-2 h-[2px] bg-[#111111] rounded-full" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
 
-      {/* Filters Row */}
-      <div className="bg-white border border-slate-200 rounded-xl p-3 flex flex-wrap items-center gap-2.5">
-        <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-500">
-          <Filter className="h-3.5 w-3.5" /> Filters:
-        </span>
-
-        <select
-          aria-label="Filter by source ERP"
-          value={appFilter}
-          onChange={(e) => {
-            const v = e.target.value;
-            setAppFilter(v);
-            void fetchTickets({ nextApp: v });
-          }}
-          className="h-9 px-2.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-700"
-        >
-          <option value="ALL">All Connected ERPs</option>
-          <option value="DIRECT">Support Portal Direct</option>
-          {data.apps.map((a) => (
-            <option key={a.code} value={a.code}>
-              {a.name}
-            </option>
-          ))}
-        </select>
-
-        <select
-          aria-label="Filter by priority"
-          value={priority}
-          onChange={(e) => {
-            const v = e.target.value;
-            setPriority(v);
-            void fetchTickets({ nextPriority: v });
-          }}
-          className="h-9 px-2.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-700"
-        >
-          <option value="ALL">All Priorities</option>
-          <option value="URGENT">Urgent</option>
-          <option value="HIGH">High</option>
-          <option value="MEDIUM">Medium</option>
-          <option value="LOW">Low</option>
-        </select>
-
-        <select
-          aria-label="Filter by category"
-          value={category}
-          onChange={(e) => {
-            const v = e.target.value;
-            setCategory(v);
-            void fetchTickets({ nextCategory: v });
-          }}
-          className="h-9 px-2.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-700"
-        >
-          <option value="ALL">All Categories</option>
-          <option value="LOGIN_ACCESS">Login & Access</option>
-          <option value="ERP_BUG">ERP Bug / Error</option>
-          <option value="HARDWARE_BIOMETRIC">Hardware / Biometric</option>
-          <option value="NETWORK_SYNC">Network & Sync</option>
-          <option value="MASTER_DATA">Master Data</option>
-          <option value="FEATURE_REQUEST">Enhancement</option>
-          <option value="OTHER">General</option>
-        </select>
-
-        <select
-          aria-label="Filter by assignee"
-          value={assignee}
-          onChange={(e) => {
-            const v = e.target.value;
-            setAssignee(v);
-            void fetchTickets({ nextAssignee: v });
-          }}
-          className="h-9 px-2.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-700"
-        >
-          <option value="ALL">All Assignees</option>
-          <option value="MINE">Assigned to Me</option>
-          <option value="UNASSIGNED">Unassigned</option>
-          {data.agents.map((ag) => (
-            <option key={ag.id} value={ag.id}>
-              {ag.name}
-            </option>
-          ))}
-        </select>
-
-        <div className="relative flex-1 min-w-[200px]">
-          <Search className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search SUP-2026-..., subject, reporter, or ERP..."
-            className="w-full h-9 pl-8 pr-8 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-slate-900"
-          />
-          {search && (
+          {hasActiveFilter && (
             <button
               type="button"
-              onClick={() => setSearch("")}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
-              aria-label="Clear search"
+              onClick={resetAllFilters}
+              className="text-[11px] font-medium text-[#787774] hover:text-[#111111] whitespace-nowrap cursor-pointer"
             >
-              <X className="h-3.5 w-3.5" />
+              Reset filters
             </button>
           )}
         </div>
-      </div>
 
-      {/* Table */}
-      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+        {/* Integrated Filter Toolbar */}
+        <div className="px-4 py-2.5 bg-[#FBFBFA] border-b border-[#EAEAEA] flex flex-wrap items-center gap-2">
+          <div className="relative flex-1 min-w-[210px]">
+            <Search className="h-3.5 w-3.5 text-[#9A9A95] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search SUP-2026-..., subject, requester, or ERP..."
+              className="w-full h-8 pl-8 pr-7 text-xs bg-white border border-[#EAEAEA] rounded-md text-[#111111] placeholder:text-[#9A9A95] focus:outline-none focus:border-[#111111]"
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch("")}
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-[#9A9A95] hover:text-[#111111]"
+                aria-label="Clear search"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+
+          <select
+            aria-label="Filter by source ERP"
+            value={appFilter}
+            onChange={(e) => {
+              const v = e.target.value;
+              setAppFilter(v);
+              void fetchTickets({ nextApp: v });
+            }}
+            className="h-8 px-2.5 text-xs bg-white border border-[#EAEAEA] rounded-md text-[#37352F] focus:outline-none focus:border-[#111111]"
+          >
+            <option value="ALL">All ERPs</option>
+            <option value="DIRECT">Portal Direct</option>
+            {data.apps.map((a) => (
+              <option key={a.code} value={a.code}>
+                {a.name}
+              </option>
+            ))}
+          </select>
+
+          <select
+            aria-label="Filter by priority"
+            value={priority}
+            onChange={(e) => {
+              const v = e.target.value;
+              setPriority(v);
+              void fetchTickets({ nextPriority: v });
+            }}
+            className="h-8 px-2.5 text-xs bg-white border border-[#EAEAEA] rounded-md text-[#37352F] focus:outline-none focus:border-[#111111]"
+          >
+            <option value="ALL">All Priorities</option>
+            <option value="URGENT">Urgent</option>
+            <option value="HIGH">High</option>
+            <option value="MEDIUM">Medium</option>
+            <option value="LOW">Low</option>
+          </select>
+
+          <select
+            aria-label="Filter by category"
+            value={category}
+            onChange={(e) => {
+              const v = e.target.value;
+              setCategory(v);
+              void fetchTickets({ nextCategory: v });
+            }}
+            className="h-8 px-2.5 text-xs bg-white border border-[#EAEAEA] rounded-md text-[#37352F] focus:outline-none focus:border-[#111111]"
+          >
+            <option value="ALL">All Categories</option>
+            <option value="LOGIN_ACCESS">Login & Access</option>
+            <option value="ERP_BUG">ERP Bug / Error</option>
+            <option value="HARDWARE_BIOMETRIC">Hardware / Biometric</option>
+            <option value="NETWORK_SYNC">Network & Sync</option>
+            <option value="MASTER_DATA">Master Data</option>
+            <option value="FEATURE_REQUEST">Enhancement</option>
+            <option value="OTHER">General</option>
+          </select>
+
+          <select
+            aria-label="Filter by assignee"
+            value={assignee}
+            onChange={(e) => {
+              const v = e.target.value;
+              setAssignee(v);
+              void fetchTickets({ nextAssignee: v });
+            }}
+            className="h-8 px-2.5 text-xs bg-white border border-[#EAEAEA] rounded-md text-[#37352F] focus:outline-none focus:border-[#111111]"
+          >
+            <option value="ALL">All Assignees</option>
+            <option value="MINE">Assigned to Me</option>
+            <option value="UNASSIGNED">Unassigned</option>
+            {data.agents.map((ag) => (
+              <option key={ag.id} value={ag.id}>
+                {ag.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* Clickable Ticket Rows */}
         {visibleTickets.length === 0 ? (
-          <div className="py-12 text-center text-xs text-slate-500">
-            No support tickets match the selected filters.
+          <div className="py-16 px-4 text-center space-y-2">
+            <Inbox className="h-7 w-7 text-[#C8C8C4] mx-auto" />
+            <div className="text-sm font-medium text-[#37352F]">No matching tickets</div>
+            <p className="text-xs text-[#787774]">
+              {hasActiveFilter
+                ? "Clear one or more filters to view other tickets."
+                : "New tickets raised across Flexicom ERPs will appear here."}
+            </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead className="bg-slate-50 border-b border-slate-200">
-                <tr className="text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                  <th className="py-2.5 pl-4 pr-3">Ticket</th>
-                  <th className="py-2.5 px-3">Source ERP</th>
-                  <th className="py-2.5 px-3">Subject & Requester</th>
-                  <th className="py-2.5 px-3">Priority</th>
-                  <th className="py-2.5 px-3">Status</th>
-                  <th className="py-2.5 px-3">Assignee</th>
-                  <th className="py-2.5 pl-3 pr-4 text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {visibleTickets.map((t) => (
-                  <tr key={t.id} className="hover:bg-slate-50/70 transition-colors">
-                    <td className="py-3 pl-4 pr-3 whitespace-nowrap">
-                      <Link href={`/tickets/${t.ticketRef}`} className="font-mono font-bold text-slate-900 hover:text-sky-700">
-                        {t.ticketRef}
-                      </Link>
-                      <div className="text-[11px] text-slate-500 tabular-nums">
-                        {format(new Date(t.createdAt), "dd MMM, hh:mm a")}
-                      </div>
-                    </td>
+          <div className="divide-y divide-[#F1F1EE]">
+            {visibleTickets.map((t) => (
+              <div
+                key={t.id}
+                role="button"
+                tabIndex={0}
+                onClick={() => router.push(`/tickets/${t.ticketRef}`)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    router.push(`/tickets/${t.ticketRef}`);
+                  }
+                }}
+                className="group px-4 sm:px-5 py-3.5 hover:bg-[#F9F9F8] transition-colors flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 cursor-pointer"
+              >
+                {/* Left Identity & Subject */}
+                <div className="flex items-start gap-3 min-w-0 flex-1">
+                  <div
+                    className="mt-1 h-7 w-7 rounded-md bg-[#F4F4F2] border border-[#EAEAEA] text-[10px] font-semibold text-[#37352F] flex items-center justify-center shrink-0"
+                    title={t.reporterName}
+                  >
+                    {getInitials(t.reporterName)}
+                  </div>
 
-                    <td className="py-3 px-3 whitespace-nowrap">
-                      <span className="inline-flex px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-medium">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono text-[11px] font-medium text-[#787774] shrink-0">
+                        {t.ticketRef}
+                      </span>
+                      <span className="text-[13.5px] font-semibold text-[#111111] group-hover:text-[#000000] truncate">
+                        {t.subject}
+                      </span>
+                      <span className="hidden md:inline-flex text-[10px] font-medium px-2 py-0.5 rounded-full bg-[#F4F4F2] text-[#5C5C58] border border-[#E6E6E2]">
                         {t.sourceAppName}
                       </span>
-                      <div className="text-[10px] text-slate-400 mt-0.5">{categoryLabel(t.category)}</div>
-                    </td>
+                    </div>
 
-                    <td className="py-3 px-3 max-w-[340px]">
-                      <Link href={`/tickets/${t.ticketRef}`} className="font-semibold text-slate-900 hover:text-sky-700 line-clamp-1">
-                        {t.subject}
-                      </Link>
-                      <div className="flex items-center gap-2 text-[11px] text-slate-500 mt-0.5">
-                        <span className="truncate">{t.reporterName} ({t.reporterEmail})</span>
-                        {t._count.comments > 0 && (
-                          <span className="inline-flex items-center gap-0.5 text-slate-500 shrink-0">
-                            <MessageSquare className="h-3 w-3" /> {t._count.comments}
-                          </span>
-                        )}
-                        {t._count.attachments > 0 && (
-                          <span className="inline-flex items-center gap-0.5 text-slate-500 shrink-0">
-                            <Paperclip className="h-3 w-3" /> {t._count.attachments}
-                          </span>
-                        )}
-                      </div>
-                    </td>
-
-                    <td className="py-3 px-3 whitespace-nowrap">
-                      <span className={`inline-flex px-2 py-0.5 rounded border text-[11px] font-semibold ${priorityPillClass(t.priority)}`}>
-                        {t.priority}
+                    <div className="flex flex-wrap items-center gap-2.5 text-[11px] text-[#787774] mt-1">
+                      <span className="truncate">
+                        {t.reporterName} ({t.reporterEmail})
                       </span>
-                    </td>
+                      <span>&middot;</span>
+                      <span>{categoryLabel(t.category)}</span>
+                      {t._count.comments > 0 && (
+                        <span className="inline-flex items-center gap-1 text-[#5C5C58]">
+                          <MessageSquare className="h-3 w-3" /> {t._count.comments}
+                        </span>
+                      )}
+                      {t._count.attachments > 0 && (
+                        <span className="inline-flex items-center gap-1 text-[#5C5C58]">
+                          <Paperclip className="h-3 w-3" /> {t._count.attachments}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
 
-                    <td className="py-3 px-3 whitespace-nowrap">
-                      <span className={`inline-flex px-2 py-0.5 rounded border text-[11px] font-semibold ${statusPillClass(t.status)}`}>
-                        {statusLabel(t.status)}
-                      </span>
-                    </td>
+                {/* Right Metadata & Status */}
+                <div className="flex items-center gap-2.5 shrink-0 ml-auto sm:ml-0">
+                  <span
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-medium uppercase tracking-wider ${priorityPillClass(
+                      t.priority
+                    )}`}
+                  >
+                    <span className={`w-1.5 h-1.5 rounded-full ${priorityDotClass(t.priority)}`} />
+                    {t.priority}
+                  </span>
 
-                    <td className="py-3 px-3 whitespace-nowrap text-slate-700">
-                      {t.assignedTo?.name || <span className="text-slate-400">Unassigned</span>}
-                    </td>
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-[11px] font-medium ${statusPillClass(
+                      t.status
+                    )}`}
+                  >
+                    <span className={`w-1.5 h-1.5 rounded-full ${statusDotClass(t.status)}`} />
+                    {statusLabel(t.status)}
+                  </span>
 
-                    <td className="py-3 pl-3 pr-4 text-right whitespace-nowrap">
-                      <Link
-                        href={`/tickets/${t.ticketRef}`}
-                        className="inline-flex items-center gap-1 h-7 px-2.5 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700"
-                      >
-                        <ExternalLink className="h-3 w-3" />
-                        Open
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                  <div className="hidden lg:block w-28 text-right truncate text-xs text-[#5C5C58]">
+                    {t.assignedTo?.name || <span className="text-[#9A9A95]">Unassigned</span>}
+                  </div>
+
+                  <div
+                    className="hidden sm:block w-24 text-right text-[11px] text-[#787774] tabular-nums"
+                    title={format(new Date(t.createdAt), "dd MMM yyyy, hh:mm a")}
+                  >
+                    {formatDistanceToNow(new Date(t.createdAt), { addSuffix: true })}
+                  </div>
+
+                  <ChevronRight className="h-4 w-4 text-[#C8C8C4] group-hover:text-[#111111] transition-colors shrink-0" />
+                </div>
+              </div>
+            ))}
           </div>
         )}
       </div>
 
       {/* New Ticket Modal */}
       {newOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4">
-          <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-lg p-5 shadow-xl space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h2 className="text-base font-bold text-slate-900">Raise Internal IT Ticket</h2>
-              <button type="button" onClick={() => setNewOpen(false)} className="text-slate-400 hover:text-slate-700">
+        <div className="fixed inset-0 z-50 bg-black/30 backdrop-blur-[1px] flex items-center justify-center p-4">
+          <div className="bg-white border border-[#EAEAEA] rounded-xl w-full max-w-lg p-6 shadow-sm space-y-4 animate-enter">
+            <div className="flex items-center justify-between border-b border-[#EAEAEA] pb-3">
+              <div>
+                <h2 className="text-sm font-semibold text-[#111111]">Raise Support Ticket</h2>
+                <p className="text-[11px] text-[#787774]">
+                  Logs directly into the queue and notifies assigned IT recipients.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setNewOpen(false)}
+                className="h-7 w-7 rounded-md hover:bg-[#F4F4F2] flex items-center justify-center text-[#787774]"
+              >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <form onSubmit={handleCreate} className="space-y-3 text-xs">
+            <form onSubmit={handleCreate} className="space-y-3.5 text-xs">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Source System</label>
+                  <label className="block font-medium text-[#37352F] mb-1">Source System</label>
                   <select
                     value={newAppCode}
                     onChange={(e) => setNewAppCode(e.target.value)}
-                    className="w-full h-9 px-2.5 border border-slate-200 rounded-lg bg-white"
+                    className="w-full h-9 px-2.5 border border-[#EAEAEA] rounded-md bg-white focus:outline-none focus:border-[#111111]"
                   >
                     <option value="DIRECT">Support Portal Direct</option>
                     {data.apps.map((a) => (
@@ -490,11 +570,11 @@ export function TicketsQueueClient({
                   </select>
                 </div>
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Priority</label>
+                  <label className="block font-medium text-[#37352F] mb-1">Priority</label>
                   <select
                     value={newPriority}
                     onChange={(e) => setNewPriority(e.target.value)}
-                    className="w-full h-9 px-2.5 border border-slate-200 rounded-lg bg-white"
+                    className="w-full h-9 px-2.5 border border-[#EAEAEA] rounded-md bg-white focus:outline-none focus:border-[#111111]"
                   >
                     <option value="LOW">Low</option>
                     <option value="MEDIUM">Medium</option>
@@ -506,32 +586,32 @@ export function TicketsQueueClient({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Requester Name (Optional)</label>
+                  <label className="block font-medium text-[#37352F] mb-1">Requester Name (Optional)</label>
                   <input
                     value={newReporterName}
                     onChange={(e) => setNewReporterName(e.target.value)}
-                    placeholder="Defaults to you"
-                    className="w-full h-9 px-2.5 border border-slate-200 rounded-lg"
+                    placeholder="Defaults to your profile"
+                    className="w-full h-9 px-2.5 border border-[#EAEAEA] rounded-md focus:outline-none focus:border-[#111111]"
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Requester Email (Optional)</label>
+                  <label className="block font-medium text-[#37352F] mb-1">Requester Email (Optional)</label>
                   <input
                     type="email"
                     value={newReporterEmail}
                     onChange={(e) => setNewReporterEmail(e.target.value)}
                     placeholder="Defaults to your email"
-                    className="w-full h-9 px-2.5 border border-slate-200 rounded-lg"
+                    className="w-full h-9 px-2.5 border border-[#EAEAEA] rounded-md focus:outline-none focus:border-[#111111]"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Category</label>
+                <label className="block font-medium text-[#37352F] mb-1">Category</label>
                 <select
                   value={newCategory}
                   onChange={(e) => setNewCategory(e.target.value)}
-                  className="w-full h-9 px-2.5 border border-slate-200 rounded-lg bg-white"
+                  className="w-full h-9 px-2.5 border border-[#EAEAEA] rounded-md bg-white focus:outline-none focus:border-[#111111]"
                 >
                   <option value="ERP_BUG">ERP Bug / Error</option>
                   <option value="LOGIN_ACCESS">Login & Access</option>
@@ -544,50 +624,50 @@ export function TicketsQueueClient({
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Subject *</label>
+                <label className="block font-medium text-[#37352F] mb-1">Subject *</label>
                 <input
                   required
                   value={newSubject}
                   onChange={(e) => setNewSubject(e.target.value)}
-                  placeholder="Brief summary of the issue"
-                  className="w-full h-9 px-2.5 border border-slate-200 rounded-lg"
+                  placeholder="Concise summary of what happened"
+                  className="w-full h-9 px-2.5 border border-[#EAEAEA] rounded-md focus:outline-none focus:border-[#111111]"
                 />
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Description *</label>
+                <label className="block font-medium text-[#37352F] mb-1">Description *</label>
                 <textarea
                   required
                   rows={4}
                   value={newDesc}
                   onChange={(e) => setNewDesc(e.target.value)}
-                  placeholder="Steps, screen route, or error details..."
-                  className="w-full px-2.5 py-2 border border-slate-200 rounded-lg"
+                  placeholder="Include screen URL, steps to reproduce, or error message..."
+                  className="w-full px-2.5 py-2 border border-[#EAEAEA] rounded-md focus:outline-none focus:border-[#111111]"
                 />
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Screenshot (Optional PNG/JPG/WebP, max 3MB)</label>
+                <label className="block font-medium text-[#37352F] mb-1">Screenshot (PNG/JPG/WebP, max 3 MB)</label>
                 <input
                   type="file"
                   accept="image/png,image/jpeg,image/webp"
                   onChange={(e) => setNewFile(e.target.files?.[0] || null)}
-                  className="w-full text-xs text-slate-600"
+                  className="w-full text-xs text-[#787774]"
                 />
               </div>
 
-              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <div className="flex justify-end gap-2 pt-3 border-t border-[#EAEAEA]">
                 <button
                   type="button"
                   onClick={() => setNewOpen(false)}
-                  className="h-9 px-3.5 rounded-lg border border-slate-200 text-slate-700 font-medium"
+                  className="h-8 px-3.5 rounded-md border border-[#EAEAEA] text-[#37352F] font-medium hover:bg-[#F7F6F3]"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={creating}
-                  className="h-9 px-4 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold inline-flex items-center gap-1.5 disabled:opacity-60 cursor-pointer"
+                  className="h-8 px-4 rounded-md bg-[#111111] hover:bg-[#2F3437] text-white font-medium inline-flex items-center gap-1.5 disabled:opacity-60 cursor-pointer"
                 >
                   {creating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
                   Create Ticket

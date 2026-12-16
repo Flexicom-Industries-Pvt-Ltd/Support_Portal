@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export default async function TicketsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; priority?: string; app?: string }>;
+  searchParams: Promise<{ status?: string; priority?: string; app?: string; q?: string }>;
 }) {
   const user = await requireSessionUser();
   const sp = await searchParams;
@@ -16,6 +16,7 @@ export default async function TicketsPage({
   const initialStatus = sp.status && sp.status in TicketStatus ? sp.status : "ALL";
   const initialPriority = sp.priority && sp.priority in TicketPriority ? sp.priority : "ALL";
   const initialApp = sp.app || "ALL";
+  const initialSearch = sp.q || "";
 
   const where: Prisma.SupportTicketWhereInput = {};
   if (initialStatus !== "ALL") where.status = initialStatus as TicketStatus;
@@ -93,6 +94,7 @@ export default async function TicketsPage({
       initialStatus={initialStatus}
       initialPriority={initialPriority}
       initialApp={initialApp}
+      initialSearch={initialSearch}
       canCreate={canRespondToTickets(user.role)}
     />
   );

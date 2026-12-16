@@ -2,8 +2,9 @@
 
 import React, { useState } from "react";
 import { format } from "date-fns";
-import { Plus, Shield, Users, X } from "lucide-react";
+import { Plus, Shield, X } from "lucide-react";
 import { toast } from "sonner";
+import { getInitials } from "@/components/TicketBadges";
 
 export interface TeamMemberItem {
   id: string;
@@ -92,110 +93,145 @@ export function UsersSettingsClient({
   };
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-white border border-slate-200 rounded-xl px-4 py-3.5">
-        <div className="flex items-center gap-3">
-          <div className="h-9 w-9 rounded-lg bg-sky-50 border border-sky-200 text-sky-700 flex items-center justify-center">
-            <Users className="h-4 w-4" />
-          </div>
-          <div>
-            <h1 className="text-base font-bold text-slate-900">IT Support Team & Roles</h1>
-            <p className="text-xs text-slate-500">
-              Manage support engineers, IT administrators, and read-only observers.
-            </p>
-          </div>
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-[-0.025em] text-[#111111]">
+            IT Team & Roles
+          </h1>
+          <p className="text-[13px] text-[#787774] mt-0.5">
+            Manage support engineers, IT administrators, and read-only observers.
+          </p>
         </div>
 
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer"
+          className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-md bg-[#111111] hover:bg-[#2F3437] text-white text-xs font-medium cursor-pointer transition-all active:scale-[0.98]"
         >
           <Plus className="h-3.5 w-3.5" />
-          Add Team Member
+          <span>Add Team Member</span>
         </button>
       </div>
 
-      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <table className="w-full text-xs">
-          <thead className="bg-slate-50 border-b border-slate-200">
-            <tr className="text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-              <th className="py-2.5 pl-4 pr-3">Name & Email</th>
-              <th className="py-2.5 px-3">Role</th>
-              <th className="py-2.5 px-3">Assigned</th>
-              <th className="py-2.5 px-3">Last Login</th>
-              <th className="py-2.5 px-3">Status</th>
-              <th className="py-2.5 pl-3 pr-4 text-right">Action</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {users.map((u) => (
-              <tr key={u.id} className="hover:bg-slate-50/70">
-                <td className="py-3 pl-4 pr-3">
-                  <div className="font-semibold text-slate-900">{u.name}</div>
-                  <div className="text-[11px] text-slate-500">
-                    {u.email} {u.designation ? `• ${u.designation}` : ""}
-                  </div>
-                </td>
-                <td className="py-3 px-3">
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-medium">
-                    <Shield className="h-3 w-3" /> {u.role.replace(/_/g, " ")}
-                  </span>
-                </td>
-                <td className="py-3 px-3 font-semibold text-slate-800">{u.assignedCount}</td>
-                <td className="py-3 px-3 text-slate-500">
-                  {u.lastLoginAt ? format(new Date(u.lastLoginAt), "dd MMM, hh:mm a") : "Never"}
-                </td>
-                <td className="py-3 px-3">
-                  <span
-                    className={`inline-flex px-2 py-0.5 rounded text-[11px] font-semibold border ${
-                      u.isActive
-                        ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                        : "bg-slate-100 text-slate-500 border-slate-200"
-                    }`}
-                  >
-                    {u.isActive ? "Active" : "Inactive"}
-                  </span>
-                </td>
-                <td className="py-3 pl-3 pr-4 text-right">
-                  <button
-                    type="button"
-                    onClick={() => void toggleActive(u)}
-                    className="h-7 px-2.5 rounded border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium cursor-pointer"
-                  >
-                    {u.isActive ? "Deactivate" : "Activate"}
-                  </button>
-                </td>
+      <div className="bg-white border border-[#EAEAEA] rounded-xl overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs">
+            <thead className="bg-[#FBFBFA] border-b border-[#EAEAEA]">
+              <tr className="text-left text-[10px] font-semibold uppercase tracking-[0.06em] text-[#787774]">
+                <th className="py-3 pl-5 pr-3">Member</th>
+                <th className="py-3 px-3">Role</th>
+                <th className="py-3 px-3">Assigned</th>
+                <th className="py-3 px-3">Last Login</th>
+                <th className="py-3 px-3">Status</th>
+                <th className="py-3 pl-3 pr-5 text-right">Action</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="divide-y divide-[#F1F1EE]">
+              {users.map((u) => (
+                <tr key={u.id} className="hover:bg-[#F9F9F8] transition-colors">
+                  <td className="py-3.5 pl-5 pr-3">
+                    <div className="flex items-center gap-2.5">
+                      <div className="h-7 w-7 rounded-md bg-[#F4F4F2] border border-[#EAEAEA] text-[10px] font-semibold text-[#37352F] flex items-center justify-center shrink-0">
+                        {getInitials(u.name)}
+                      </div>
+                      <div>
+                        <div className="text-[13px] font-semibold text-[#111111]">{u.name}</div>
+                        <div className="text-[11px] text-[#787774]">
+                          {u.email} {u.designation ? `• ${u.designation}` : ""}
+                        </div>
+                      </div>
+                    </div>
+                  </td>
+                  <td className="py-3.5 px-3">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#F4F4F2] text-[#37352F] border border-[#E6E6E2] text-[11px] font-medium">
+                      <Shield className="h-3 w-3" /> {u.role.replace(/_/g, " ")}
+                    </span>
+                  </td>
+                  <td className="py-3.5 px-3 font-semibold text-[#111111] tabular-nums">{u.assignedCount}</td>
+                  <td className="py-3.5 px-3 text-[#787774]">
+                    {u.lastLoginAt ? format(new Date(u.lastLoginAt), "dd MMM, hh:mm a") : "Never"}
+                  </td>
+                  <td className="py-3.5 px-3">
+                    <span
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium border ${
+                        u.isActive
+                          ? "bg-[#EDF3EC] text-[#346538] border-[#CFE2CD]"
+                          : "bg-[#F3F3F1] text-[#6E6E6A] border-[#E5E5E2]"
+                      }`}
+                    >
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          u.isActive ? "bg-[#2E7D32]" : "bg-[#8A8A85]"
+                        }`}
+                      />
+                      {u.isActive ? "Active" : "Inactive"}
+                    </span>
+                  </td>
+                  <td className="py-3.5 pl-3 pr-5 text-right">
+                    <button
+                      type="button"
+                      onClick={() => void toggleActive(u)}
+                      className="h-7 px-2.5 rounded-md border border-[#EAEAEA] bg-white hover:bg-[#F7F6F3] text-[11px] font-medium text-[#37352F] cursor-pointer"
+                    >
+                      {u.isActive ? "Deactivate" : "Activate"}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       {open && (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4">
-          <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-md p-5 space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h2 className="text-sm font-bold text-slate-900">Add Support Team Member</h2>
-              <button type="button" onClick={() => setOpen(false)}><X className="h-4 w-4 text-slate-400" /></button>
+        <div className="fixed inset-0 z-50 bg-black/30 backdrop-blur-[1px] flex items-center justify-center p-4">
+          <div className="bg-white border border-[#EAEAEA] rounded-xl w-full max-w-md p-6 space-y-4 animate-enter">
+            <div className="flex items-center justify-between border-b border-[#EAEAEA] pb-3">
+              <h2 className="text-sm font-semibold text-[#111111]">Add Support Team Member</h2>
+              <button type="button" onClick={() => setOpen(false)}>
+                <X className="h-4 w-4 text-[#787774]" />
+              </button>
             </div>
             <form onSubmit={handleCreate} className="space-y-3 text-xs">
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Full Name *</label>
-                <input required value={name} onChange={(e) => setName(e.target.value)} className="w-full h-9 px-2.5 border border-slate-200 rounded-lg" />
+                <label className="block font-medium text-[#37352F] mb-1">Full Name *</label>
+                <input
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className="w-full h-9 px-2.5 border border-[#EAEAEA] rounded-md focus:outline-none focus:border-[#111111]"
+                />
               </div>
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Email *</label>
-                <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full h-9 px-2.5 border border-slate-200 rounded-lg" />
+                <label className="block font-medium text-[#37352F] mb-1">Email *</label>
+                <input
+                  required
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="w-full h-9 px-2.5 border border-[#EAEAEA] rounded-md focus:outline-none focus:border-[#111111]"
+                />
               </div>
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Password (min 8 chars) *</label>
-                <input required minLength={8} type="password" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full h-9 px-2.5 border border-slate-200 rounded-lg" />
+                <label className="block font-medium text-[#37352F] mb-1">Password (min 8 chars) *</label>
+                <input
+                  required
+                  minLength={8}
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="w-full h-9 px-2.5 border border-[#EAEAEA] rounded-md focus:outline-none focus:border-[#111111]"
+                />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Role</label>
-                  <select value={role} onChange={(e) => setRole(e.target.value)} className="w-full h-9 px-2.5 border border-slate-200 rounded-lg bg-white">
+                  <label className="block font-medium text-[#37352F] mb-1">Role</label>
+                  <select
+                    value={role}
+                    onChange={(e) => setRole(e.target.value)}
+                    className="w-full h-9 px-2.5 border border-[#EAEAEA] rounded-md bg-white focus:outline-none focus:border-[#111111]"
+                  >
                     <option value="SUPPORT_AGENT">Support Agent</option>
                     <option value="IT_ADMIN">IT Admin</option>
                     <option value="VIEWER">Viewer (Read Only)</option>
@@ -203,13 +239,20 @@ export function UsersSettingsClient({
                   </select>
                 </div>
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Designation</label>
-                  <input value={designation} onChange={(e) => setDesignation(e.target.value)} placeholder="IT Engineer" className="w-full h-9 px-2.5 border border-slate-200 rounded-lg" />
+                  <label className="block font-medium text-[#37352F] mb-1">Designation</label>
+                  <input
+                    value={designation}
+                    onChange={(e) => setDesignation(e.target.value)}
+                    placeholder="IT Engineer"
+                    className="w-full h-9 px-2.5 border border-[#EAEAEA] rounded-md focus:outline-none focus:border-[#111111]"
+                  />
                 </div>
               </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setOpen(false)} className="h-9 px-3 rounded-lg border border-slate-200">Cancel</button>
-                <button type="submit" disabled={saving} className="h-9 px-4 rounded-lg bg-slate-900 text-white font-semibold cursor-pointer">
+              <div className="flex justify-end gap-2 pt-2 border-t border-[#EAEAEA]">
+                <button type="button" onClick={() => setOpen(false)} className="h-8 px-3 rounded-md border border-[#EAEAEA]">
+                  Cancel
+                </button>
+                <button type="submit" disabled={saving} className="h-8 px-4 rounded-md bg-[#111111] text-white font-medium cursor-pointer">
                   {saving ? "Creating..." : "Create User"}
                 </button>
               </div>

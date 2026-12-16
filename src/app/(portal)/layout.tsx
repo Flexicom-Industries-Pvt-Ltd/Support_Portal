@@ -1,3 +1,5 @@
+import { TicketStatus } from "@/generated/prisma";
+import { db } from "@/lib/db";
 import { requireSessionUser } from "@/lib/auth";
 import { PortalShell } from "@/components/PortalShell";
 
@@ -9,5 +11,17 @@ export default async function PortalLayout({
   children: React.ReactNode;
 }) {
   const user = await requireSessionUser();
-  return <PortalShell user={user}>{children}</PortalShell>;
+  const activeTicketCount = await db.supportTicket.count({
+    where: {
+      status: {
+        in: [TicketStatus.OPEN, TicketStatus.IN_PROGRESS, TicketStatus.WAITING_ON_USER],
+      },
+    },
+  });
+
+  return (
+    <PortalShell user={user} activeTicketCount={activeTicketCount}>
+      {children}
+    </PortalShell>
+  );
 }
